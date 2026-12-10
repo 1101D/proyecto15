@@ -1,0 +1,5 @@
+node_modules/
+datos/
+.env
+cliente-hosting/config.php
+.DS_Store

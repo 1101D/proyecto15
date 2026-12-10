@@ -1,0 +1,30 @@
+# /etc/systemd/system/api-colores.service
+[Unit]
+Description=API de Colores (demo de dangrares.cl)
+After=network.target
+
+[Service]
+Type=simple
+User=apis
+Group=apis
+WorkingDirectory=/opt/apis/colores
+EnvironmentFile=-/etc/apis/colores.env
+Environment=HOST=127.0.0.1
+Environment=PUERTO=3103
+Environment=DETRAS_DE_PROXY=1
+ExecStart=/usr/bin/node servidor.mjs
+Restart=on-failure
+RestartSec=3
+
+# Límites: la API nunca le quita memoria a los otros servicios del VPS
+MemoryMax=80M
+CPUQuota=30%
+
+# Encierro: solo puede escribir en su carpeta de datos
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

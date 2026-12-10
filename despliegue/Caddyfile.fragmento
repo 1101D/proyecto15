@@ -1,0 +1,8 @@
+# Agregar al final de /etc/caddy/Caddyfile (Caddy saca el HTTPS solo).
+# Opción A: con el dominio (requiere un registro A en cPanel → 190.114.252.19)
+#   colores.api.dangrares.cl {
+# Opción B: sin tocar el dominio
+colores.190-114-252-19.sslip.io {
+	encode gzip
+	reverse_proxy 127.0.0.1:3103
+}

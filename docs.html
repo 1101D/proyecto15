@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Documentación de la API</title>
+<style>
+  :root {
+    --fondo: #0b1020; --panel: #121933; --borde: #26304f; --texto: #e6e9f5; --suave: #98a2c3;
+    --acento: #7c9cff; --get: #22c55e; --post: #f59e0b; --put: #38bdf8; --delete: #ef4444;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fondo); color: var(--texto); font: 15px/1.55 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+  main { max-width: 920px; margin: 0 auto; padding: 32px 18px 64px; }
+  h1 { margin: 0 0 4px; font-size: 30px; }
+  .resumen { color: var(--suave); margin: 0 0 20px; }
+  .barra { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 26px; }
+  .estado { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border: 1px solid var(--borde); border-radius: 999px; font-size: 13px; background: var(--panel); }
+  .punto { width: 9px; height: 9px; border-radius: 50%; background: #64748b; }
+  .punto.ok { background: var(--get); box-shadow: 0 0 0 4px rgba(34,197,94,.18); }
+  .punto.mal { background: var(--delete); }
+  .token { display: flex; gap: 6px; align-items: center; margin-left: auto; }
+  .token input { width: 220px; }
+  input, textarea { background: #0a0f1f; color: var(--texto); border: 1px solid var(--borde); border-radius: 8px; padding: 8px 10px; font: 13px var(--mono); }
+  textarea { width: 100%; min-height: 84px; resize: vertical; }
+  .base { font: 13px var(--mono); color: var(--suave); }
+  .ruta { background: var(--panel); border: 1px solid var(--borde); border-radius: 14px; margin-bottom: 14px; overflow: hidden; }
+  .ruta > summary { list-style: none; cursor: pointer; display: flex; gap: 12px; align-items: center; padding: 14px 16px; }
+  .ruta > summary::-webkit-details-marker { display: none; }
+  .metodo { font: 700 12px var(--mono); padding: 4px 8px; border-radius: 6px; min-width: 64px; text-align: center; color: #0b1020; }
+  .GET { background: var(--get); } .POST { background: var(--post); } .PUT { background: var(--put); } .DELETE { background: var(--delete); }
+  .camino { font: 600 14px var(--mono); }
+  .titulo { color: var(--suave); margin-left: auto; font-size: 14px; text-align: right; }
+  .candado { font-size: 13px; }
+  .cuerpo { padding: 0 16px 16px; border-top: 1px solid var(--borde); }
+  .cuerpo p { color: var(--suave); }
+  .fila { display: flex; gap: 8px; align-items: center; margin: 10px 0; }
+  .fila input { flex: 1; }
+  button { background: var(--acento); color: #0b1020; border: 0; border-radius: 8px; padding: 9px 16px; font-weight: 700; cursor: pointer; }
+  button:hover { filter: brightness(1.1); }
+  pre { background: #070b17; border: 1px solid var(--borde); border-radius: 10px; padding: 12px; overflow: auto; font: 12.5px/1.5 var(--mono); margin: 8px 0 0; max-height: 360px; }
+  .respuesta-info { font: 12px var(--mono); color: var(--suave); margin-top: 10px; }
+  .ok2 { color: var(--get); } .error { color: var(--delete); }
+  .curl { color: #c7d2fe; }
+  footer { margin-top: 32px; color: var(--suave); font-size: 13px; }
+  a { color: var(--acento); }
+  @media (max-width: 640px) { .titulo { display: none; } .token { margin-left: 0; width: 100%; } .token input { flex: 1; } }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="nombre">API</h1>
+  <p class="resumen" id="resumen"></p>
+  <div class="barra">
+    <span class="estado"><span class="punto" id="punto"></span><span id="estado">Revisando…</span></span>
+    <span class="base">Base: <span id="base"></span></span>
+    <label class="token">🔑 <input id="token" type="password" placeholder="Token (solo para escribir)" autocomplete="off"></label>
+  </div>
+  <div id="rutas"></div>
+  <footer id="pie"></footer>
+</main>
+<script>
+const base = location.origin;
+document.getElementById('base').textContent = base;
+const campoToken = document.getElementById('token');
+campoToken.value = sessionStorage.getItem('token') || '';
+campoToken.addEventListener('input', () => sessionStorage.setItem('token', campoToken.value));
+
+const escapar = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+async function revisarSalud() {
+  const punto = document.getElementById('punto'), estado = document.getElementById('estado');
+  const t0 = performance.now();
+  try {
+    const r = await fetch('/salud');
+    const ms = Math.round(performance.now() - t0);
+    punto.className = 'punto ' + (r.ok ? 'ok' : 'mal');
+    estado.textContent = r.ok ? `En línea · respondió en ${ms} ms` : `Responde con error ${r.status}`;
+  } catch {
+    punto.className = 'punto mal';
+    estado.textContent = 'Sin conexión';
+  }
+}
+
+function curl(ruta, metodo, cuerpo, token) {
+  let c = `curl`;
+  if (metodo !== 'GET') c += ` -X ${metodo}`;
+  c += ` "${base}${ruta}"`;
+  if (token) c += ` \\\n  -H "Authorization: Bearer $TOKEN"`;
+  if (cuerpo) c += ` \\\n  -H "Content-Type: application/json" \\\n  -d '${cuerpo.replace(/\s*\n\s*/g, ' ')}'`;
+  return c;
+}
+
+function tarjeta(r, i) {
+  const cuerpoTexto = r.cuerpo ? JSON.stringify(r.cuerpo, null, 2) : '';
+  const el = document.createElement('details');
+  el.className = 'ruta';
+  if (i === 0) el.open = true;
+  el.innerHTML = `
+    <summary>
+      <span class="metodo ${r.metodo}">${r.metodo}</span>
+      <span class="camino">${escapar(r.ruta)}</span>
+      <span class="titulo">${escapar(r.titulo)} ${r.token ? '<span class="candado" title="Requiere token">🔒</span>' : ''}</span>
+    </summary>
+    <div class="cuerpo">
+      <p>${escapar(r.descripcion)}</p>
+      <div class="fila"><input class="ejemplo" value="${escapar(r.ejemplo || r.ruta)}" aria-label="Ruta a probar"><button>Probar</button></div>
+      ${r.cuerpo ? `<textarea class="json" aria-label="Cuerpo JSON">${escapar(cuerpoTexto)}</textarea>` : ''}
+      <pre class="curl">${escapar(curl(r.ejemplo || r.ruta, r.metodo, cuerpoTexto, r.token))}</pre>
+      <div class="respuesta-info"></div>
+      <pre class="respuesta" hidden></pre>
+    </div>`;
+  el.querySelector('button').addEventListener('click', async () => {
+    const ruta = el.querySelector('.ejemplo').value.trim();
+    const info = el.querySelector('.respuesta-info'), salida = el.querySelector('.respuesta');
+    const opciones = { method: r.metodo, headers: {} };
+    if (r.token) opciones.headers.Authorization = `Bearer ${campoToken.value}`;
+    if (r.cuerpo) {
+      opciones.headers['Content-Type'] = 'application/json';
+      opciones.body = el.querySelector('.json').value;
+    }
+    info.textContent = 'Enviando…';
+    const t0 = performance.now();
+    try {
+      const resp = await fetch(ruta, opciones);
+      const ms = Math.round(performance.now() - t0);
+      const tipo = resp.headers.get('content-type') || '';
+      const texto = await resp.text();
+      info.innerHTML = `<span class="${resp.ok ? 'ok2' : 'error'}">${resp.status} ${escapar(resp.statusText)}</span> · ${ms} ms · ${escapar(tipo.split(';')[0])}`;
+      salida.hidden = false;
+      if (tipo.includes('image/svg')) salida.innerHTML = texto;
+      else salida.textContent = tipo.includes('json') ? JSON.stringify(JSON.parse(texto), null, 2) : texto;
+      if (r.metodo !== 'GET') revisarSalud();
+    } catch (e) {
+      info.innerHTML = `<span class="error">No se pudo conectar: ${escapar(e.message)}</span>`;
+    }
+  });
+  return el;
+}
+
+(async () => {
+  revisarSalud();
+  setInterval(revisarSalud, 15000);
+  const d = await (await fetch('/api.json')).json();
+  document.title = `${d.nombre} · Documentación`;
+  document.getElementById('nombre').textContent = d.nombre;
+  document.getElementById('resumen').textContent = d.resumen;
+  const cont = document.getElementById('rutas');
+  d.rutas.forEach((r, i) => cont.appendChild(tarjeta(r, i)));
+  document.getElementById('pie').innerHTML =
+    `${escapar(d.nombre)} v${escapar(d.version)} · ${escapar(d.nota || '')} · ` +
+    `<a href="${escapar(d.repo)}" target="_blank" rel="noopener">Código en GitHub</a>`;
+})();
+</script>
+</body>
+</html>

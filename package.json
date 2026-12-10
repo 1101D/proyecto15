@@ -1,0 +1,16 @@
+{
+  "name": "api-colores",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Le das un color y devuelve HEX, RGB, HSL, HSV, CMYK, su nombre en español, contraste para textos, paletas armónicas y una muestra SVG. La lógica de la app ColorFoto (proyecto 12).",
+  "type": "module",
+  "scripts": {
+    "start": "node servidor.mjs",
+    "dev": "node --env-file=.env servidor.mjs",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT"
+}
